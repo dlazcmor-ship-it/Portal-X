@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal X</title>
+
+<style>
+:root{
+  --bg-color:#123456; /* color de fondo actual */
+  --menu-bg:#081029;
+  --neon-color:#00ffff; /* color de neón actual */
+}
+
+*{box-sizing:border-box; transition:0.3s ease;}
+
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:var(--bg-color);
+  color:white;
+  overflow-x:hidden;
+}
+
+#loginScreen{
+  text-align:center;
+  padding-top:50px;
+}
+
+button,input,textarea{
+  background:transparent;
+  border:2px solid var(--neon-color);
+  color:var(--neon-color);
+  padding:6px;
+  margin:5px;
+  border-radius:8px;
+}
+
+button:hover{
+  background:var(--neon-color);
+  color:var(--bg-color);
+  cursor:pointer;
+  box-shadow:0 0 15px var(--neon-color);
+}
+
+/* PORTAL */
+#portal{
+  display:none;          /* oculto por defecto */
+  height:100vh;
+  flex-direction:row;
+  visibility:hidden;     /* evita mostrar contenido antes de login */
+}
+#portal.active{
+  display:flex;
+  visibility:visible;
+}
+
+#menu{
+  width:220px;
+  background:var(--menu-bg);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding-top:10px;
+  flex-shrink:0;
+}
+
+#menu button{
+  width:90%;
+  text-align:left;
+  margin-bottom:3px;
+}
+
+#menuAvatar{
+  width:100px;
+  height:100px;
+  border-radius:50%;
+  border:3px solid var(--neon-color);
+  margin-bottom:10px;
+}
+
+#menuUser{
+  margin-bottom:15px;
+  font-weight:bold;
+}
+
+#contenido{
+  flex:1;
+  padding:20px;
+  overflow-y:auto;
+  max-height:100vh;
+}
+
+.section{display:none;}
+.section.active{display:block;}
+
+.card{
+  background:#112244;
+  padding:15px;
+  margin:15px 0;
+  border-radius:12px;
+  box-shadow:0 0 10px #00f7ff44;
+}
+
+iframe{
+  width:100%;
+  max-width:700px;
+  height:420px;
+  border-radius:12px;
+  border:none;
+}
+
+#docTabs{margin-bottom:10px;}
+
+.doc-tab{
+  display:inline-block;
+  padding:6px 10px;
+  background:#112244;
+  margin-right:5px;
+  border-radius:5px;
+  cursor:pointer;
+}
+
+#docContenidoArea{
+  width:100%;
+  height:200px;
+  background:var(--bg-color);
+  border:2px solid var(--neon-color);
+  border-radius:6px;
+  padding:5px;
+  color:white;
+}
+
+#outputIA{
+  margin-top:10px;
+  padding:10px;
+  background:#112244;
+  border-radius:8px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="loginScreen">
+<h1>Bienvenido a Portal X 🚀</h1>
+<input type="text" id="username" placeholder="Ingresa tu nombre"><br>
+<p>Sube tu avatar:</p>
+<input type="file" id="uploadAvatar" accept="image/*"><br>
+<button id="btnLogin">Entrar</button>
+</div>
+
+<div id="portal">
+<div id="menu">
+<img id="menuAvatar">
+<div id="menuUser"></div>
+
+<button data-section="videos">🎥 Videos</button>
+<button data-section="juegos">🎮 Juegos</button>
+<button data-section="cuaderno">📒 Cuaderno</button>
+<button data-section="ia">🤖 IA</button>
+<button data-section="configuracion">⚙️ Configuración</button>
+<button data-section="extras">✨ Extras</button>
+
+<button id="logoutBtn">🚪 Cerrar sesión</button>
+</div>
+
+<div id="contenido">
+
+<div id="videos" class="section">
+<h2>Zona de Videos</h2>
+<input id="buscarVideo" placeholder="Buscar video"><br><br>
+<input id="youtubeLink" placeholder="Link YouTube">
+<input id="videoTitulo" placeholder="Título">
+<button id="addVideoBtn">Agregar</button>
+<div id="listaVideos"></div>
+</div>
+
+<div id="juegos" class="section">
+<h2>Zona Gamer 🎮</h2>
+<input id="buscadorJuegos" placeholder="Buscar juego...">
+<div id="listaJuegos"></div>
+</div>
+
+<div id="cuaderno" class="section">
+<h2>Cuaderno 📝</h2>
+<input id="docTitulo" placeholder="Título">
+<textarea id="docContenido"></textarea>
+<button id="addDocBtn">Guardar</button>
+<div id="docTabs"></div>
+<textarea id="docContenidoArea" disabled></textarea>
+<button id="deleteDocBtn">Eliminar nota</button>
+</div>
+
+<div id="ia" class="section">
+<h2>IA Local 🤖</h2>
+<input id="inputIA" placeholder="Ej: traducir hola o 5+5">
+<button id="btnIA">Enviar</button>
+<div id="outputIA"></div>
+</div>
+
+<div id="configuracion" class="section">
+<h2>Configuración</h2>
+<label>Color fondo</label>
+<input type="color" id="colorFondo"><br>
+<label>Color neón</label>
+<input type="color" id="colorNeon"><br>
+<button id="resetColores">Restablecer colores</button>
+</div>
+
+<div id="extras" class="section">
+<h2>Extras</h2>
+<p>Más funciones pronto</p>
+</div>
+
+</div>
+</div>
+
+<script>
+let avatarSeleccionado="";
+let docSeleccionado=-1;
+let videos=JSON.parse(localStorage.getItem("videos"))||[];
+let documentos=JSON.parse(localStorage.getItem("docs"))||[];
+
+/* COLORES POR DEFECTO */
+const defaultBg = "#123456";   // color de fondo original
+const defaultNeon = "#00ffff"; // color neón por defecto (azul neón)
+
+document.addEventListener("DOMContentLoaded", iniciarApp);
+
+function iniciarApp(){
+  configurarEventos();
+  cargarColores();
+
+  const usuario = localStorage.getItem("usuario");
+  const avatar = localStorage.getItem("avatar");
+  if(usuario && avatar){
+    avatarSeleccionado = avatar;
+    mostrarPortal();
+  }
+}
+
+function configurarEventos(){
+  btnLogin.onclick = login;
+  logoutBtn.onclick = logout;
+
+  document.querySelectorAll("#menu button[data-section]").forEach(btn=>{
+    btn.onclick = ()=>mostrarSeccion(btn.dataset.section);
+  });
+
+  uploadAvatar.onchange = e => {
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = a => avatarSeleccionado = a.target.result;
+    reader.readAsDataURL(file);
+  };
+
+  addVideoBtn.onclick = agregarVideo;
+  buscarVideo.oninput = ()=>renderVideos(buscarVideo.value);
+
+  addDocBtn.onclick = agregarDoc;
+  deleteDocBtn.onclick = eliminarDoc;
+
+  btnIA.onclick = usarIA;
+
+  configurarColores(); // eventos de colores
+}
+
+function login(){
+  const user = username.value.trim();
+  if(!user) return alert("Ingresa tu nombre");
+  if(!avatarSeleccionado) return alert("Sube un avatar");
+
+  localStorage.setItem("usuario", user);
+  localStorage.setItem("avatar", avatarSeleccionado);
+
+  mostrarPortal();
+}
+
+function logout(){
+  localStorage.removeItem("usuario");
+  localStorage.removeItem("avatar");
+  location.reload();
+}
+
+function mostrarPortal(){
+  loginScreen.style.display = "none";
+  portal.classList.add("active"); // ahora se muestra correctamente
+
+  menuAvatar.src = localStorage.getItem("avatar");
+  menuUser.textContent = localStorage.getItem("usuario");
+
+  renderVideos();
+  renderJuegos();
+  renderDocs();
+
+  mostrarSeccion("videos");
+}
+
+function mostrarSeccion(id){
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+/* VIDEOS */
+function obtenerID(link){
+  if(link.includes("youtu.be/")) return link.split("youtu.be/")[1].split("?")[0];
+  if(link.includes("v=")) return link.split("v=")[1].split("&")[0];
+  return null;
+}
+
+function agregarVideo(){
+  const link = youtubeLink.value.trim();
+  const titulo = videoTitulo.value.trim();
+  if(!link||!titulo) return;
+
+  const id = obtenerID(link);
+  if(!id) return alert("Link inválido");
+
+  videos.push({titulo,id});
+  localStorage.setItem("videos", JSON.stringify(videos));
+
+  youtubeLink.value = "";
+  videoTitulo.value = "";
+
+  renderVideos();
+}
+
+function renderVideos(filtro=""){
+  listaVideos.innerHTML = "";
+  videos
+    .filter(v => v.titulo.toLowerCase().includes(filtro.toLowerCase()))
+    .forEach(video=>{
+      const iframe = document.createElement("iframe");
+      iframe.src = `https://www.youtube.com/embed/${video.id}`;
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `<h3>${video.titulo}</h3>`;
+      card.appendChild(iframe);
+      listaVideos.appendChild(card);
+    });
+}
+
+/* JUEGOS */
+const juegos=[
+  {nombre:"Tennis Masters",url:"https://penaltyshooters2.com/tennis-masters"},
+  {nombre:"Geometry Dash",url:"https://geometrylitepc.io/"},
+  {nombre:"Dino Chrome",url:"https://chromedino.com/"},
+  {nombre:"Penalty Shooters",url:"https://penaltyshooters.gitlab.io/"}
+];
+
+function renderJuegos(filtro=""){
+  listaJuegos.innerHTML = "";
+  juegos
+    .filter(j => j.nombre.toLowerCase().includes(filtro.toLowerCase()))
+    .forEach(juego=>{
+      const card = document.createElement("div");
+      card.className = "card";
+      const iframe = document.createElement("iframe");
+      iframe.src = juego.url;
+      const titulo = document.createElement("h3");
+      titulo.textContent = juego.nombre;
+      card.appendChild(titulo);
+      card.appendChild(iframe);
+      listaJuegos.appendChild(card);
+    });
+}
+
+buscadorJuegos.oninput = ()=>renderJuegos(buscadorJuegos.value);
+renderJuegos();
+
+/* CUADERNO */
+function agregarDoc(){
+  const titulo = docTitulo.value || "Nota";
+  const contenido = docContenido.value || "";
+  documentos.push({titulo,contenido});
+  localStorage.setItem("docs", JSON.stringify(documentos));
+  docTitulo.value = "";
+  docContenido.value = "";
+  renderDocs();
+}
+
+function renderDocs(){
+  docTabs.innerHTML = "";
+  documentos.forEach((doc,i)=>{
+    const tab = document.createElement("div");
+    tab.className = "doc-tab";
+    tab.textContent = doc.titulo;
+    tab.onclick = ()=>{
+      docSeleccionado = i;
+      docContenidoArea.value = doc.contenido;
+    };
+    docTabs.appendChild(tab);
+  });
+}
+
+function eliminarDoc(){
+  if(docSeleccionado<0) return;
+  documentos.splice(docSeleccionado,1);
+  localStorage.setItem("docs", JSON.stringify(documentos));
+  docContenidoArea.value="";
+  docSeleccionado=-1;
+  renderDocs();
+}
+
+/* IA */
+function usarIA(){
+  const input = inputIA.value.trim();
+  const output = outputIA;
+  if(!input){ output.textContent="Escribe algo"; return; }
+  try{
+    if(/^\d+[\+\-\*\/]\d+$/.test(input.replace(/\s/g,""))){
+      output.textContent="Resultado: "+eval(input);
+      return;
+    }
+    if(input.toLowerCase().startsWith("traducir ")){
+      const palabra = input.slice(9).trim().toLowerCase();
+      const dicc = {hola:"hello",adios:"goodbye",mundo:"world"};
+      output.textContent = dicc[palabra] || "No encontrada";
+      return;
+    }
+    output.innerHTML = `❌ No entendí.<br>Prueba: 5+5 o traducir hola`;
+  }catch(e){ output.textContent="Error en operación"; }
+}
+
+/* COLORES */
+function configurarColores() {
+  const colorFondo = document.getElementById("colorFondo");
+  const colorNeon = document.getElementById("colorNeon");
+  const resetBtn = document.getElementById("resetColores");
+
+  colorFondo.addEventListener("input", (e) => {
+    document.documentElement.style.setProperty("--bg-color", e.target.value);
+    localStorage.setItem("colorFondo", e.target.value);
+  });
+
+  colorNeon.addEventListener("input", (e) => {
+    document.documentElement.style.setProperty("--neon-color", e.target.value);
+    localStorage.setItem("colorNeon", e.target.value);
+  });
+
+  resetBtn.onclick = () => {
+    document.documentElement.style.setProperty("--bg-color", defaultBg);
+    document.documentElement.style.setProperty("--neon-color", defaultNeon);
+
+    colorFondo.value = defaultBg;
+    colorNeon.value = defaultNeon;
+
+    localStorage.setItem("colorFondo", defaultBg);
+    localStorage.setItem("colorNeon", defaultNeon);
+  };
+}
+
+function cargarColores() {
+  const colorFondo = document.getElementById("colorFondo");
+  const colorNeon = document.getElementById("colorNeon");
+
+  const fondoGuardado = localStorage.getItem("colorFondo") || defaultBg;
+  const neonGuardado = localStorage.getItem("colorNeon") || defaultNeon;
+
+  document.documentElement.style.setProperty("--bg-color", fondoGuardado);
+  document.documentElement.style.setProperty("--neon-color", neonGuardado);
+
+  colorFondo.value = fondoGuardado;
+  colorNeon.value = neonGuardado;
+}
+</script>
+
+</body>
+</html>
+
+
